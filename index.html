@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Storm Relay</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111e;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:#eef8ff}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:env(safe-area-inset-top) 16px auto 16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 10px #07111e}
+.brand{font-weight:900;letter-spacing:.16em;font-size:12px;text-transform:uppercase;color:#a7d8ed}.brand b{display:block;font-size:22px;letter-spacing:.03em;color:#fff;margin-top:3px}
+#status{text-align:right;font-weight:800;font-size:13px}.meter{width:170px;height:8px;border:1px solid #a9dced55;border-radius:99px;margin:7px 0 4px auto;overflow:hidden;background:#06101a}.fill{height:100%;width:100%;background:linear-gradient(90,#66e8ff,#b9fff5);box-shadow:0 0 15px #68e9ff}
+#charge{width:170px;height:5px;margin-left:auto;border-radius:99px;background:#0a1a28}.chargeFill{height:100%;width:0%;background:#ffe36e;box-shadow:0 0 12px #ffe36e}
+#objective{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#06111edb;border:1px solid #91d8ef33;border-radius:14px;padding:10px 16px;text-align:center;backdrop-filter:blur(8px);font-size:12px;letter-spacing:.04em;width:min(410px,calc(100% - 32px));pointer-events:none}
+#objective strong{color:#99edff;font-size:14px}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);font-size:clamp(28px,7vw,64px);font-weight:950;letter-spacing:.08em;text-align:center;text-shadow:0 4px 30px #55cef;opacity:0;pointer-events:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,#07111ee8,#07111eaa)}.panel{width:min(540px,calc(100% - 32px));text-align:center;border:1px solid #91d8ef44;border-radius:24px;padding:28px 24px;background:#091827cc;box-shadow:0 24px 80px #0009}.panel h1{margin:8px 0 4px;font-size:clamp(38px,9vw,72px);line-height:.9;text-transform:uppercase;letter-spacing:-.055em}.panel h1 span{display:block;color:#78daf0}.panel p{color:#b6cad5;line-height:1.55;max-width:420px;margin:16px auto 22px}.panel button{border:0;border-radius:999px;background:#dffaff;color:#09202b;font-weight:950;text-transform:uppercase;letter-spacing:.12em;padding:15px 22px;cursor:pointer;box-shadow:0 10px 30px #78daf044}.keys{display:flex;justify-content:center;gap:8px;margin:0 0 18px}.key{border:1px solid #89b4c055;border-radius:8px;padding:7px 10px;color:#bed4de;font-size:11px}.key b{color:#fff}
+#touch{position:fixed;inset:auto 18px 82px 18px;display:none;justify-content:space-between;pointer-events:none}.touchZone{width:145px;height:145px;border-radius:50%;pointer-events:auto;border:1px solid #9edaf033;background:#78daf008}.stick{position:absolute;width:58px;height:58px;border-radius:50%;background:#bcefff22;border:1px solid #c1efff55;transform:translate(-50%,-50%);left:72px;top:72px}.action{border-radius:50%;width:88px;height:88px;margin:28px 0 0 auto;display:grid;place-items:center;pointer-events:auto;border:1px solid #ffe36e88;background:#ffe36e12;color:#fff4ad;font-weight:900;font-size:12px}
+@media(max-width:800),(pointer:coarse){#touch{display:flex}.brand b{font-size:17px}.meter,#charge{width:120px}#objective{bottom:10px}.key{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="brand">Storm Relay<b id="level">THE SKYBRIDGE</b></div><div id="status"><span id="score">0 / 7 SIGNALS</span><div class="meter"><div class="fill" id="health"></div></div><div id="charge"><div class="chargeFill" id="chargeFill"></div></div></div></div>
+<div id="objective"><strong id="objectiveTitle">ROUTE THE STORM</strong><br><span id="objectiveText">Collect 7 signals and reach the lighthouse</span></div>
+<div id="toast"></div>
+<div id="start"><div class="panel"><div class="brand">NEW STORM LEVEL</div><h1>Storm <span>Relay</span></h1><p>Chain lightning between signal towers. Hold <b>space</b> near two towers to relay power, then ride the pulse before the storm closes in.</p><div class="keys"><div class="key"><b>WASD</b> move</div><div class="key"><b>SPACE</b> relay</div><div class="key"><b>R</b> restart</div></div><button id="play">Enter the storm</button></div></div>
+<div id="touch"><div class="touchZone" id="move"><div class="stick" id="stick"></div></div><div class="action" id="action">RELAY</div></div>
+<script>
+const canvas=document.querySelector('#c'),ctx=canvas.getContext('2d');let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const world={w:2200,h:1500};const keys={};let pointer={x:0,y:0,active:false},playing=false,won=false,dead=false,t=0,last=0,shake=0;
+const player={x:310,y:1250,r:14,health:100,charge:0,inv:0};
+let towers=[{x:430,y:1180,on:false,r:25},{x:720,y:970,on:false,r:25},{x:1050,y:1120,on:false,r:25},{x:1320,y:790,on:false,r:25},{x:1590,y:960,on:false,r:25},{x:1800,y:610,on:false,r:25},{x:1510,y:390,on:false,r:25}];
+const rocks=[{x:620,y:1260,w:210,h:180},{x:920,y:760,w:180,h:260},{x:1200,y:510,w:260,h:190},{x:1460,y:1150,w:250,h:180},{x:1760,y:340,w:160,h:250},{x:350,y:780,w:170,h:220},{x:760,y:350,w:240,h:190}];
+let bolts=[],sparks=[],camera={x:0,y:0};
+function reset(){player.x=310;player.y=1250;player.health=100;player.charge=0;player.inv=0;towers.forEach(v=>v.on=false);bolts=[];sparks=[];won=false;dead=false;updateUI()}
+function updateUI(){document.querySelector('#health').style.width=Math.max(0,player.health)+'%';document.querySelector('#chargeFill').style.width=Math.min(100,player.charge)+'%';document.querySelector('#score').textContent=towers.filter(v=>v.on).length+' / 7 SIGNALS'}
+function toast(s){let e=document.querySelector('#toast');e.textContent=s;e.style.opacity=1;e.animate([{opacity:0,transform:'translate(-50%,-30%) scale(.8)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)'},{opacity:0,transform:'translate(-50%,-70%) scale(1.05)'}],{duration:1500,easing:'ease-out'})}
+function start(){playing=true;document.querySelector('#start').style.display='none';toast('THE RELAY IS LIVE')}
+document.querySelector('#play').onclick=start;
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if(e.key===' '){keys.space=true;e.preventDefault()}if(e.key.toLowerCase()==='r')reset()});addEventListener('keyup',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=false;if(e.key===' ')keys.space=false});
+const move=document.querySelector('#move'),stick=document.querySelector('#stick');let joy={x:0,y:0},joyId=null;
+move.addEventListener('pointerdown',e=>{joyId=e.pointerId;move.setPointerCapture(e.pointerId);pointer.active=true});move.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let r=move.getBoundingRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy)||1,m=Math.min(42,l);dx=dx/l*m;dy=dy/l*m;joy.x=dx/42;joy.y=dy/42;stick.style.left=(72+dx)+'px';stick.style.top=(72+dy)+'px'});move.addEventListener('pointerup',e=>{joyId=null;joy.x=joy.y=0;stick.style.left='72px';stick.style.top='72px';pointer.active=false});
+document.querySelector('#action').addEventListener('pointerdown',e=>{e.preventDefault();keys.space=true});document.querySelector('#action').addEventListener('pointerup',()=>keys.space=false);
+function collides(x,y,r){for(const b of rocks)if(x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h)return true;return x-r<0||x+r>world.w||y-r<0||y+r>world.h}
+function nearest(){let n=null,d=1e9;for(const q of towers){let dd=Math.hypot(player.x-q.x,player.y-q.y);if(dd<d){d=dd;n=q}}return d<70?n:null}
+function relay(){const n=nearest();if(!n||n.on)return;if(player.charge<100)return;n.on=true;player.charge=0;bolts.push({a:{x:player.x,y:player.y},b:{x:n.x,y:n.y},life:1});toast(n===towers[towers.length-1]?'FINAL RELAY':'SIGNAL '+towers.filter(v=>v.on).length+' / 7');updateUI();if(towers.every(v=>v.on))document.querySelector('#objectiveText').textContent='Ascend to the lighthouse'}
+function update(dt){if(!playing||dead||won)return;t+=dt;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y,l=Math.hypot(dx,dy)||1;if(l>1){dx/=l;dy/=l}let sp=210;let nx=player.x+dx*sp*dt,ny=player.y+dy*sp*dt;if(!collides(nx,player.y,player.r))player.x=nx;if(!collides(player.x,ny,player.r))player.y=ny;
+if(keys.space){const n=nearest();if(n&&!n.on)player.charge=Math.min(100,player.charge+55*dt);else if(n&&n.on)player.charge=Math.max(0,player.charge-45*dt);if(player.charge>=100)relay()}else player.charge=Math.max(0,player.charge-15*dt);
+player.inv=Math.max(0,player.inv-dt);if(Math.random()<dt*.9&&!towers.every(v=>v.on)){let a=Math.random()*Math.PI*2,r=80+Math.random()*260;sparks.push({x:player.x+Math.cos(a)*r,y:player.y+Math.sin(a)*r,life:1,max:1})}for(let i=sparks.length-1;i>=0;i--){let s=sparks[i];s.life-=dt;if(s.life<=0)sparks.splice(i,1);else if(Math.hypot(s.x-player.x,s.y-player.y)<28&&player.inv<=0){player.health-=18;player.inv=.7;shake=12;updateUI();if(player.health<=0){dead=true;toast('LOST TO THE STORM');setTimeout(()=>{reset();playing=true},1300)}}}
+bolts.forEach(v=>v.life-=dt);bolts=bolts.filter(v=>v.life>0);
+if(towers.every(v=>v.on)&&Math.hypot(player.x-1510,player.y-390)<70){won=true;toast('RELAY COMPLETE');document.querySelector('#objectiveTitle').textContent='STORM RELAY COMPLETE';document.querySelector('#objectiveText').textContent='All 7 signals restored'}
+}
+function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function draw(){ctx.clearRect(0,0,W,H);let cx=player.x-W/2,cy=player.y-H/2;camera.x+=((Math.max(0,Math.min(world.w-W,cx))-camera.x)*.08);camera.y+=((Math.max(0,Math.min(world.h-H,cy))-camera.y)*.08);let sx=shake?((Math.random()-0.5)*shake):0,sy=shake?((Math.random()-0.5)*shake):0;shake*=.88;ctx.save();ctx.translate(sx-camera.x,sy-camera.y);
+ctx.fillStyle='#091a2a';ctx.fillRect(0,0,world.w,world.h);ctx.strokeStyle='#18384a';ctx.lineWidth=1;for(let x=0;x<world.w;x+=100){line(x,0,x,world.h)}for(let y=0;y<world.h;y+=100){line(0,y,world.w,y)}
+ctx.fillStyle='#0d2633';for(let i=0;i<30;i++){ctx.globalAlpha=.18;ctx.beginPath();ctx.arc((i*137)%world.w,(i*223)%world.h,40+(i%4)*22,0,7);ctx.fill()}ctx.globalAlpha=1;
+for(const b of rocks){ctx.fillStyle='#102632';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.strokeStyle='#3b5d68';ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#183845';ctx.fillRect(b.x+8,b.y+8,b.w-16,12)}
+for(let i=0;i<towers.length;i++){const q=towers[i];ctx.save();ctx.translate(q.x,q.y);if(q.on){ctx.shadowColor='#86eaff';ctx.shadowBlur=24;ctx.fillStyle='#baf6ff'}else ctx.fillStyle='#637d87';ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#07111e';ctx.fillRect(-10,-7,20,14);ctx.fillStyle='#82b4c5';ctx.fillRect(-4,-34,8,34);ctx.fillStyle=q.on?'#ffe36e':'#435e69';ctx.beginPath();ctx.arc(0,-38,7,0,7);ctx.fill();ctx.restore();if(!q.on){ctx.strokeStyle='#8edaf022';ctx.setLineDash([5,9]);ctx.beginPath();ctx.arc(q.x,q.y,70,0,7);ctx.stroke();ctx.setLineDash([])}}
+ctx.strokeStyle='#6ae7ff';ctx.lineWidth=3;ctx.shadowColor='#55ddff';ctx.shadowBlur=14;for(const b of bolts){ctx.globalAlpha=Math.max(0,b.life);ctx.beginPath();ctx.moveTo(b.a.x,b.a.y);let dx=b.b.x-b.a.x,dy=b.b.y-b.a.y,steps=9;for(let i=1;i<steps;i++){let f=i/steps,x=b.a.x+dx*f+(Math.random()-0.5)*24,y=b.a.y+dy*f+(Math.random()-0.5)*24;ctx.lineTo(x,y)}ctx.lineTo(b.b.x,b.b.y);ctx.stroke()}ctx.globalAlpha=1;ctx.shadowBlur=0;
+for(const s of sparks){ctx.fillStyle='#ffe17a';ctx.globalAlpha=s.life;ctx.beginPath();ctx.arc(s.x,s.y,4,0,7);ctx.fill()}ctx.globalAlpha=1;
+ctx.fillStyle='#ffe36e';ctx.fillRect(1484,330,52,60);ctx.fillStyle='#d9fff9';ctx.beginPath();ctx.arc(1510,330,28,0,7);ctx.fill();ctx.fillStyle='#09202a';ctx.fillRect(1500,304,20,26);
+ctx.save();ctx.translate(player.x,player.y);ctx.shadowColor='#79efff';ctx.shadowBlur=18;ctx.fillStyle=player.inv?'#fff':'#78dff4';ctx.beginPath();ctx.arc(0,0,player.r,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#07111e';ctx.beginPath();ctx.arc(-5,-3,3,0,7);ctx.arc(5,-3,3,0,7);ctx.fill();ctx.strokeStyle='#dffaff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,5,6,0.2,Math.PI-.2);ctx.stroke();ctx.restore();
+if(keys.space){const n=nearest();if(n&&!n.on){ctx.strokeStyle='#ffe36e';ctx.lineWidth=5;ctx.globalAlpha=.5+.5*Math.sin(t*12);ctx.beginPath();ctx.arc(n.x,n.y,74,0,7);ctx.stroke();ctx.globalAlpha=1}}
+ctx.restore();
+}
+function loop(ms){let dt=Math.min(.033,(ms-last)/1000||0);last=ms;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
