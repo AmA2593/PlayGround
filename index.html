@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#101114" />
+  <title>APEX — Midnight Run</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game-shell" id="gameShell">
+    <canvas id="game" aria-label="Arcade racing game"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Apex home"><span class="brand-mark">A</span><span>APEX<span class="brand-sub">MOTORSPORT</span></span></a>
+      <div class="event-label"><span class="live-dot"></span><span>EVENT 04</span><i></i><span>COASTAL NIGHT RUN</span></div>
+      <button class="icon-btn" id="soundBtn" aria-label="Toggle sound"><span id="soundIcon">♫</span></button>
+    </header>
+
+    <section class="race-hud" id="raceHud" aria-live="polite">
+      <div class="hud-left">
+        <div class="position-card"><span class="eyebrow">POSITION</span><div><strong id="position">01</strong><small>/ 04</small></div><span class="position-delta" id="positionLabel">LEADING</span></div>
+        <div class="lap-card"><span class="eyebrow">LAP</span><div><strong id="lap">01</strong><small>/ 03</small></div><div class="lap-track"><i id="lapFill"></i></div></div>
+      </div>
+      <div class="hud-center">
+        <div class="race-clock"><span class="eyebrow">RACE TIME</span><strong id="timer">00:00.00</strong></div>
+        <div class="checkpoint-pill"><span class="checkpoint-dot"></span><span id="checkpointText">CHECKPOINT 01 / 06</span></div>
+      </div>
+      <div class="hud-right">
+        <button class="pause-btn" id="pauseBtn" aria-label="Pause race"><span></span><span></span></button>
+      </div>
+      <div class="speed-cluster">
+        <div class="speed-readout"><strong id="speed">000</strong><span>KM/H</span></div>
+        <div class="rpm-wrap"><div class="rpm-label"><span>ENGINE</span><span id="rpmText">3,200 RPM</span></div><div class="rpm-track"><i id="rpmFill"></i></div></div>
+      </div>
+      <div class="nitro-card"><div class="nitro-head"><span class="nitro-icon">ϟ</span><span>NITRO</span><strong id="nitroPercent">100%</strong></div><div class="nitro-track"><i id="nitroFill"></i></div><span class="nitro-hint">HOLD <b>SHIFT</b> TO BOOST</span></div>
+      <div class="drift-indicator" id="driftIndicator"><span class="drift-lines">///</span> DRIFT <b>+<span id="driftScore">0</span></b></div>
+      <div class="mini-map"><canvas id="mapCanvas" width="124" height="84"></canvas><span class="map-label">COASTAL CIRCUIT</span></div>
+      <div class="controls-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>DRIVE</span><i></i><kbd>SPACE</kbd><span>DRIFT</span><i></i><kbd>SHIFT</kbd><span>NITRO</span></div>
+    </section>
+
+    <section class="overlay intro-overlay" id="introOverlay">
+      <div class="intro-content">
+        <div class="kicker"><span class="kicker-line"></span> COASTAL SERIES <span class="kicker-line"></span></div>
+        <h1>OWN THE<br><em>NIGHT.</em></h1>
+        <p class="intro-copy">Three laps. One shot at the podium.<br>Take the racing line and leave them behind.</p>
+        <div class="intro-meta"><div><span>TRACK</span><b>NEON COAST</b></div><i></i><div><span>CONDITIONS</span><b>DRY · NIGHT</b></div><i></i><div><span>GRID</span><b>4 DRIVERS</b></div></div>
+        <button class="primary-btn" id="startBtn"><span>START RACE</span><b>↗</b></button>
+        <div class="menu-foot"><span>ARROWS / WASD TO DRIVE</span><span>SPACE TO DRIFT</span><span>SHIFT FOR NITRO</span></div>
+      </div>
+      <div class="intro-side"><span class="side-number">04</span><span class="side-vertical">APEX NIGHT SERIES — 2025</span></div>
+    </section>
+
+    <section class="countdown-overlay hidden" id="countdownOverlay"><span class="countdown-kicker">GET READY</span><strong id="countdownNumber">3</strong><span class="countdown-track">NEON COAST <i></i> 3 LAPS</span></section>
+
+    <section class="overlay pause-overlay hidden" id="pauseOverlay">
+      <div class="pause-content"><span class="kicker"><span class="kicker-line"></span> RACE CONTROL</span><h2>TAKE A<br><em>BREATHER.</em></h2><p>The grid isn't going anywhere. Probably.</p><button class="primary-btn" id="resumeBtn"><span>RESUME RACE</span><b>▶</b></button><button class="text-btn" id="restartBtn">RESTART EVENT <span>↻</span></button><span class="pause-tip">PRESS <b>ESC</b> TO RESUME</span></div>
+    </section>
+
+    <section class="overlay finish-overlay hidden" id="finishOverlay">
+      <div class="finish-content"><span class="kicker"><span class="kicker-line"></span> CHECKERED FLAG <span class="kicker-line"></span></span><div class="finish-place" id="finishPlace">01</div><h2 id="finishTitle">NIGHT<br><em>DOMINATED.</em></h2><p id="finishCopy">A flawless run. The coast is yours.</p><div class="finish-stats"><div><span>RACE TIME</span><b id="finalTime">00:00.00</b></div><i></i><div><span>BEST LAP</span><b id="bestLap">00:00.00</b></div><i></i><div><span>DRIFT SCORE</span><b id="finalDrift">0</b></div></div><button class="primary-btn" id="againBtn"><span>RACE AGAIN</span><b>↗</b></button></div>
+    </section>
+    <div class="toast" id="toast">CHECKPOINT CLEARED <span>+2 SEC</span></div>
+    <div class="mobile-controls" id="mobileControls"><button data-control="left" aria-label="Steer left">‹</button><button data-control="right" aria-label="Steer right">›</button><button data-control="drift" aria-label="Drift">DRIFT</button><button data-control="boost" aria-label="Boost">ϟ</button><button data-control="gas" aria-label="Accelerate">▲</button></div>
+    <footer class="bottom-brand"><span>APEX MOTORSPORT</span><i></i><span>RACING IS A FEELING.</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
